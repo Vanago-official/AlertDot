@@ -18,9 +18,25 @@ android {
         versionName = "1.0"
     }
 
+    // Release key lives outside the repo: ALERTDOT_* properties in ~/.gradle/gradle.properties.
+    val releaseStore = providers.gradleProperty("ALERTDOT_STORE_FILE").orNull
+    signingConfigs {
+        if (releaseStore != null) {
+            create("release") {
+                storeFile = file(releaseStore)
+                storePassword = providers.gradleProperty("ALERTDOT_STORE_PASSWORD").get()
+                keyAlias = providers.gradleProperty("ALERTDOT_KEY_ALIAS").get()
+                keyPassword = providers.gradleProperty("ALERTDOT_KEY_PASSWORD").get()
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (releaseStore != null) signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {
