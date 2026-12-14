@@ -22,7 +22,7 @@ data class AlertEvent(
     val source: String,
 )
 
-/** A raw text message received from some channel (Telegram notification, push, ...). */
+/** A raw text message received from some channel (Київ Цифровий notification, push, ...). */
 data class IncomingMessage(
     val chatTitle: String,
     val text: String,

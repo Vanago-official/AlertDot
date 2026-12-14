@@ -23,6 +23,8 @@ data class ParserRules(
     val types: List<AlertTypeDef> = DEFAULT_TYPES,
     /** Green ("all clear") events never carry a type. */
     val clearTypeOnGreen: Boolean = true,
+    /** Old saved settings lack this field and read as 0, which triggers a reset to the new defaults. */
+    val defaultsVersion: Int = 0,
 ) {
     fun keywordsFor(level: AlertLevel): List<String> =
         levelRules.firstOrNull { it.level == level }?.keywords.orEmpty()
@@ -31,26 +33,36 @@ data class ParserRules(
         /** Levels that can be produced by the parser, in check order. */
         val PARSED_LEVELS = listOf(AlertLevel.GREEN, AlertLevel.YELLOW, AlertLevel.RED)
 
-        /** Matches the bot format "<level> — <words> threat", e.g. "🔴 Red level — missile, drone threat". */
+        /**
+         * Київ Цифровий notifications: the title carries a colored circle, the body the threat.
+         *   "🔴 21:41 повітряна тривога — Ракетна загроза в місті."
+         *   "🟡 22:45 нова загроза — Дронова атака на місто."
+         *   "🔴 18:50 нова загроза — Масована атака дронів на місто."
+         *   "🟢 23:11 відбій тривоги — Небезпека тривала 1 годину 29 хвилин."
+         * The circle decides the level: "нова загроза" can be yellow or red. Words are a fallback
+         * if the emoji is missing; an unclear threat is treated as red.
+         */
         val DEFAULT_LEVEL_RULES = listOf(
-            LevelRule(AlertLevel.GREEN, listOf("All clear", "🟢")),
-            LevelRule(AlertLevel.YELLOW, listOf("Yellow level", "🟡")),
-            // "🚨 Alert" = alert without a level in the API (e.g. artillery) — treated as red.
-            LevelRule(AlertLevel.RED, listOf("Red level", "🔴", "🚨")),
+            LevelRule(AlertLevel.GREEN, listOf("🟢", "відбій")),
+            LevelRule(AlertLevel.YELLOW, listOf("🟡")),
+            LevelRule(AlertLevel.RED, listOf("🔴", "тривога", "загроза")),
         )
 
-        /** Ordered from most to least dangerous, like the words in the bot message. */
+        /** Ordered from most to least dangerous. Keywords are word stems to match any case ending. */
         val DEFAULT_TYPES = listOf(
-            AlertTypeDef("Ядерна", listOf("nuclear")),
-            AlertTypeDef("Хімічна", listOf("chemical")),
-            AlertTypeDef("Ракетна", listOf("missile")),
-            AlertTypeDef("КАБи", listOf("guided bomb")),
-            AlertTypeDef("Авіаційна", listOf("aviation")),
-            AlertTypeDef("Дронова", listOf("drone")),
-            AlertTypeDef("Артилерійська", listOf("artillery")),
-            AlertTypeDef("Вуличні бої", listOf("urban combat")),
-            AlertTypeDef("Повітряна тривога", listOf("air raid")),
+            AlertTypeDef("Ядерна", listOf("ядерн")),
+            AlertTypeDef("Хімічна", listOf("хімічн")),
+            AlertTypeDef("Ракетна", listOf("ракет", "балісти")),
+            AlertTypeDef("КАБи", listOf("КАБ", "авіабомб")),
+            AlertTypeDef("Авіаційна", listOf("авіаці")),
+            AlertTypeDef("Дронова", listOf("дрон", "БпЛА", "шахед")),
+            AlertTypeDef("Артилерійська", listOf("артилер", "обстріл")),
+            AlertTypeDef("Вуличні бої", listOf("вуличн")),
+            AlertTypeDef("Повітряна тривога", listOf("повітрян")),
         )
+
+        /** Bump when the defaults change in a way stored settings must pick up. */
+        const val DEFAULTS_VERSION = 3
     }
 }
 
@@ -90,14 +102,4 @@ class RuleBasedAlertParser(private val rules: ParserRules) : AlertParser {
         /** Drops emoji variation selectors so "⚔" matches "⚔️". */
         fun normalize(s: String): String = s.replace("️", "").replace("︎", "")
     }
-}
-
-object ChatFilter {
-    /** Splits a comma-separated filter string into chat names. */
-    fun names(filter: String): List<String> =
-        filter.split(',').map { it.trim() }.filter { it.isNotEmpty() }
-
-    /** Empty filter matches nothing, to avoid reacting to arbitrary chats. */
-    fun matches(filter: String, chatTitle: String): Boolean =
-        names(filter).any { chatTitle.contains(it, ignoreCase = true) }
 }

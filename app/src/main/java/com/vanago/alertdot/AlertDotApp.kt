@@ -9,11 +9,11 @@ import com.vanago.alertdot.data.jsonDataStore
 import com.vanago.alertdot.domain.AlertState
 import com.vanago.alertdot.domain.SoundSettings
 import com.vanago.alertdot.service.AlertEngine
-import com.vanago.alertdot.service.ApiAlertSource
 import com.vanago.alertdot.service.AlertSoundPlayer
 import com.vanago.alertdot.service.Notifications
 import com.vanago.alertdot.service.SimulatedSource
-import com.vanago.alertdot.service.TelegramNotificationSource
+import com.vanago.alertdot.service.NotificationAlertSource
+import com.vanago.alertdot.domain.ParserRules
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -36,11 +36,9 @@ class AlertDotApp : Application() {
         private set
     lateinit var player: AlertSoundPlayer
         private set
-    lateinit var telegramSource: TelegramNotificationSource
+    lateinit var notificationSource: NotificationAlertSource
         private set
     lateinit var simulatedSource: SimulatedSource
-        private set
-    lateinit var apiSource: ApiAlertSource
         private set
     lateinit var engine: AlertEngine
         private set
@@ -55,22 +53,26 @@ class AlertDotApp : Application() {
             jsonDataStore(this, "alert_state.json", AlertState.serializer(), AlertState(), storeScope)
         )
         player = AlertSoundPlayer(this)
-        telegramSource = TelegramNotificationSource(settingsRepo, appScope)
+        notificationSource = NotificationAlertSource(settingsRepo, appScope)
         simulatedSource = SimulatedSource()
-        apiSource = ApiAlertSource(settingsRepo)
         // New sources (ntfy, FCM, ...) only need to be added to this list.
         engine = AlertEngine(
             scope = appScope,
             stateRepo = stateRepo,
             settingsRepo = settingsRepo,
             player = player,
-            sources = listOf(telegramSource, simulatedSource, apiSource),
+            sources = listOf(notificationSource, simulatedSource),
         )
         engine.start()
         appScope.launch {
             settingsRepo.update { s ->
                 if (s.sound.defaultsVersion >= SoundSettings.DEFAULTS_VERSION) s
                 else s.copy(sound = s.sound.migrated())
+            }
+            // Rules written for the Telegram bot (English) do not match Київ Цифровий texts.
+            settingsRepo.update { s ->
+                if (s.parser.defaultsVersion >= ParserRules.DEFAULTS_VERSION) s
+                else s.copy(parser = ParserRules(defaultsVersion = ParserRules.DEFAULTS_VERSION))
             }
         }
     }

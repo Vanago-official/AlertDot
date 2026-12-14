@@ -67,7 +67,7 @@ fun AlertLevel.hint(): String = when (this) {
     AlertLevel.GREEN -> "Небезпеки немає"
     AlertLevel.YELLOW -> "Підвищена небезпека — будьте уважні"
     AlertLevel.RED -> "Пройдіть в укриття"
-    AlertLevel.UNKNOWN -> "Стан зʼявиться після першого повідомлення бота"
+    AlertLevel.UNKNOWN -> "Стан зʼявиться після першого сповіщення Київ Цифрового"
 }
 
 /** Emoji for the default threat type names; custom types get a generic sign. */

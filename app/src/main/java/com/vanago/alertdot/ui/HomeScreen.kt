@@ -59,7 +59,6 @@ import com.vanago.alertdot.data.AppSettings
 import com.vanago.alertdot.domain.AlertLevel
 import com.vanago.alertdot.domain.AlertState
 import com.vanago.alertdot.service.OverlayService
-import com.vanago.alertdot.service.RefreshResult
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -102,25 +101,9 @@ fun HomeScreen(settings: AppSettings, update: UpdateSettings, navigate: (Screen)
         if (settings.showOverlay && overlayOk) OverlayService.start(context)
     }
 
-    var refreshing by remember { mutableStateOf(false) }
-    var refreshInfo by remember { mutableStateOf<RefreshResult?>(null) }
     StatusHero(
         state = state,
         dotColor = settings.overlay.colorFor(state.level),
-        refreshing = refreshing,
-        refreshInfo = refreshInfo,
-        onRefresh = {
-            if (settings.apiToken.isBlank()) {
-                Toast.makeText(context, "Спершу вкажіть токен API у розділі «Джерело»", Toast.LENGTH_LONG).show()
-                navigate(Screen.SOURCE)
-            } else {
-                scope.launch {
-                    refreshing = true
-                    refreshInfo = app.apiSource.refresh()
-                    refreshing = false
-                }
-            }
-        },
     )
 
     if (playing) {
@@ -160,7 +143,7 @@ fun HomeScreen(settings: AppSettings, update: UpdateSettings, navigate: (Screen)
         })
         add(SetupStep(
             "Доступ до сповіщень",
-            "Щоб читати повідомлення бота в Telegram. Якщо бачите «Restricted setting» — відкрийте налаштування застосунку → ⋮ → «Allow restricted settings».",
+            "Щоб читати сповіщення Київ Цифрового про тривоги. Якщо бачите «Restricted setting» — відкрийте налаштування застосунку → ⋮ → «Allow restricted settings».",
             listenerOk, "Дозволити",
         ) { context.launchSafely(Permissions.notificationAccessIntent(), Permissions.appDetailsIntent(context)) })
         add(SetupStep("Робота у фоні", "Щоб Android не приспав застосунок. На Samsung додайте ще в «Never sleeping apps».", batteryOk, "Дозволити") {
@@ -171,9 +154,6 @@ fun HomeScreen(settings: AppSettings, update: UpdateSettings, navigate: (Screen)
                 notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             })
         }
-        add(SetupStep("Назва бота", "Щоб реагувати лише на повідомлення вашого бота", settings.chatFilter.isNotBlank(), "Вказати") {
-            navigate(Screen.SOURCE)
-        })
     }
     SetupCard(steps)
 
@@ -195,9 +175,6 @@ fun HomeScreen(settings: AppSettings, update: UpdateSettings, navigate: (Screen)
 private fun StatusHero(
     state: AlertState,
     dotColor: Long,
-    refreshing: Boolean,
-    refreshInfo: RefreshResult?,
-    onRefresh: () -> Unit,
 ) {
     val accent = Color(dotColor.toInt())
     val bg by animateColorAsState(
@@ -234,28 +211,6 @@ private fun StatusHero(
                 if (state.type != null) Pill(typeWithEmoji(state.type))
                 if (state.timestamp > 0) Pill("🕒 ${relativeTime(state.timestamp, now)}")
                 if (state.source == "simulation") Pill("🧪 тест")
-                if (state.source == "api") Pill("🌐 API")
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalButton(onClick = onRefresh, enabled = !refreshing) {
-                    if (refreshing) {
-                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Перевіряю…")
-                    } else {
-                        Text("🔄  Оновити зараз")
-                    }
-                }
-                Spacer(Modifier.width(12.dp))
-                when (refreshInfo) {
-                    is RefreshResult.Ok -> Hint("API: ${refreshInfo.line}")
-                    is RefreshResult.Error -> Text(
-                        refreshInfo.message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    null -> Hint("Перевірити рівень через alerts.in.ua")
-                }
             }
         }
     }
@@ -331,7 +286,7 @@ private fun TestCard(
     onReset: () -> Unit,
 ) {
     var type by remember { mutableStateOf<String?>(null) }
-    ExpandableCard("🧪 Перевірка", subtitle = "Імітувати повідомлення бота, щоб почути звук і побачити колір") {
+    ExpandableCard("🧪 Перевірка", subtitle = "Імітувати подію, щоб почути звук і побачити колір") {
         DropdownSelector(
             label = "Загроза",
             selected = type,

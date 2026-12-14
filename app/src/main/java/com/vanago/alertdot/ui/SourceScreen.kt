@@ -44,22 +44,16 @@ fun SourceScreen(settings: AppSettings, update: UpdateSettings) {
     val context = LocalContext.current
     val app = context.app
     val scope = rememberCoroutineScope()
-    val last by app.telegramSource.last.collectAsStateWithLifecycle()
+    val last by app.notificationSource.last.collectAsStateWithLifecycle()
 
-    SectionCard("📨 Telegram-бот", subtitle = "Застосунок читає сповіщення Telegram від вашого бота й міняє колір кружечка.") {
-        SettingTextField(
-            label = "Назва бота",
-            initial = settings.chatFilter,
-            singleLine = true,
-            supporting = "Як у заголовку сповіщення, напр. AirAlert. Кілька — через кому.",
-        ) { v -> update { it.copy(chatFilter = v) } }
-        Hint("У Telegram для цього чату має бути увімкнено показ тексту повідомлень у сповіщеннях, а сам чат не вимкнений.")
+    SectionCard("🏙️ Київ Цифровий", subtitle = "Застосунок читає сповіщення Київ Цифрового про тривоги й міняє колір кружечка.") {
+        Hint("У Київ Цифровому мають бути увімкнені сповіщення про повітряні тривоги та загрози. Колір береться з кружечка в заголовку: 🔴 — червоний, 🟡 — жовтий, 🟢 відбій — зелений.")
     }
 
     SectionCard("Останнє сповіщення") {
         val l = last
         if (l == null) {
-            Hint("Поки нічого не отримано. Надішліть ботові будь-що або дочекайтесь повідомлення.")
+            Hint("Поки нічого не отримано. Тут зʼявиться останнє сповіщення Київ Цифрового.")
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(if (l.accepted && !l.result.contains("ігнор")) "✅" else "⚠️")
@@ -70,22 +64,6 @@ fun SourceScreen(settings: AppSettings, update: UpdateSettings) {
                 }
             }
         }
-    }
-
-    SectionCard("🌐 Ручна перевірка через API", subtitle = "Кнопка «Оновити зараз» на головній питає alerts.in.ua напряму. У фоні нічого не опитується.") {
-        SettingTextField(
-            label = "Токен alerts.in.ua",
-            initial = settings.apiToken,
-            singleLine = true,
-            password = true,
-            supporting = "Той самий, що ALARM у .env бота. Зберігається лише на телефоні.",
-        ) { v -> update { it.copy(apiToken = v.trim()) } }
-        SettingTextField(
-            label = "Місто / громада",
-            initial = settings.apiCity,
-            singleLine = true,
-            supporting = "Точно як location_title в API (CITY у config.cfg бота).",
-        ) { v -> update { it.copy(apiCity = v) } }
     }
 
     ExpandableCard("⚙️ Розширені: правила розпізнавання", subtitle = "Ключові слова рівнів і список типів загроз") {
@@ -145,7 +123,7 @@ fun SourceScreen(settings: AppSettings, update: UpdateSettings) {
     }
 
     ExpandableCard("🔎 Перевірити текст", subtitle = "Вставте повідомлення й подивіться, як воно розпізнається") {
-        var sample by remember { mutableStateOf("🔴 Red level — missile, drone threat") }
+        var sample by remember { mutableStateOf("🟡 22:45 нова загроза — Дронова атака на місто.") }
         OutlinedTextField(
             value = sample, onValueChange = { sample = it },
             label = { Text("Текст повідомлення") }, modifier = Modifier.fillMaxWidth(),

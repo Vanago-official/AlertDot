@@ -11,54 +11,43 @@ class RuleBasedAlertParserTest {
         assertEquals(text, ParsedAlert(level, type), parser.parse(text))
 
     @Test
-    fun `single word messages`() {
-        check("🔴 Red level — missile threat", AlertLevel.RED, "Ракетна")
-        check("🔴 Red level — guided bomb threat", AlertLevel.RED, "КАБи")
-        check("🔴 Red level — aviation threat", AlertLevel.RED, "Авіаційна")
-        check("🔴 Red level — drone threat", AlertLevel.RED, "Дронова")
-        check("🔴 Red level — air raid threat", AlertLevel.RED, "Повітряна тривога")
-        check("🟡 Yellow level — drone threat", AlertLevel.YELLOW, "Дронова")
-        check("🟡 Yellow level — air raid threat", AlertLevel.YELLOW, "Повітряна тривога")
+    fun `kyiv digital notifications`() {
+        check("🔴 21:41 повітряна тривога — Ракетна загроза в місті.", AlertLevel.RED, "Ракетна")
+        check("🔴 21:42 нова загроза — Ракетна загроза в місті.", AlertLevel.RED, "Ракетна")
+        check("🟡 22:45 нова загроза — Дронова атака на місто.", AlertLevel.YELLOW, "Дронова")
+        check("🔴 18:50 нова загроза — Масована атака дронів на місто.", AlertLevel.RED, "Дронова")
+        check("🟢 23:11 відбій тривоги — Небезпека тривала 1 годину 29 хвилин.", AlertLevel.GREEN, null)
     }
 
     @Test
-    fun `alert without level is red`() {
-        check("🚨 Alert — artillery threat", AlertLevel.RED, "Артилерійська")
-        check("🚨 Alert — urban combat threat", AlertLevel.RED, "Вуличні бої")
-        check("🚨 Alert — chemical threat", AlertLevel.RED, "Хімічна")
-        check("🚨 Alert — nuclear threat", AlertLevel.RED, "Ядерна")
+    fun `without emoji words decide, unclear threat is red`() {
+        check("нова загроза — Дронова атака на місто.", AlertLevel.RED, "Дронова")
+        check("відбій тривоги — Небезпека тривала 3 хвилини.", AlertLevel.GREEN, null)
     }
 
     @Test
-    fun `several words take the most dangerous`() {
-        check("🔴 Red level — missile, drone threat", AlertLevel.RED, "Ракетна")
-        check("🔴 Red level — missile, aviation, drone threat", AlertLevel.RED, "Ракетна")
-        check("🟡 Yellow level — guided bomb, drone threat", AlertLevel.YELLOW, "КАБи")
+    fun `until the all clear stays red`() {
+        check("Повітряна тривога — Залишайтеся в укритті до відбою", AlertLevel.RED, "Повітряна тривога")
     }
 
     @Test
-    fun `newest line wins in a multi-message notification`() {
-        check("🟢 All clear\n🟡 Yellow level — drone threat", AlertLevel.YELLOW, "Дронова")
-        check("🔴 Red level — missile threat\n🟡 Yellow level — guided bomb threat", AlertLevel.YELLOW, "КАБи")
-        check("🟡 Yellow level — drone threat\n🟢 All clear", AlertLevel.GREEN, null)
-        check("🟡 Yellow level — drone threat\n👋 Hi!", AlertLevel.YELLOW, "Дронова")
-    }
-
-    @Test
-    fun `all clear is green without type`() {
-        check("🟢 All clear", AlertLevel.GREEN, null)
+    fun `threat type by word stem, most dangerous first`() {
+        check("Повітряна тривога — загроза балістики", AlertLevel.RED, "Ракетна")
+        check("Повітряна тривога — ракетна, дронова загроза", AlertLevel.RED, "Ракетна")
+        check("Повітряна тривога — загроза застосування КАБ", AlertLevel.RED, "КАБи")
+        check("Повітряна тривога — активність тактичної авіації", AlertLevel.RED, "Авіаційна")
+        check("Тривога — артилерійський обстріл", AlertLevel.RED, "Артилерійська")
     }
 
     @Test
     fun `unrelated text is ignored`() {
-        assertNull(parser.parse("👋 Hi! I'm AirAlert."))
-        assertNull(parser.parse("📊 Current Status:"))
+        assertNull(parser.parse("Паркування — оплачено до 18:00"))
         assertNull(parser.parse(""))
     }
 
     @Test
     fun `matching is case insensitive`() {
-        assertEquals(ParsedAlert(AlertLevel.RED, "Дронова"), parser.parse("RED LEVEL — DRONE THREAT"))
+        assertEquals(ParsedAlert(AlertLevel.YELLOW, "Дронова"), parser.parse("🟡 НОВА ЗАГРОЗА — ДРОНОВА АТАКА"))
     }
 
     @Test
@@ -74,7 +63,7 @@ class RuleBasedAlertParserTest {
 
     @Test
     fun `yellow wins over red when both match`() {
-        assertEquals(AlertLevel.YELLOW, parser.parse("🟡 Yellow level 🔴")?.level)
+        assertEquals(AlertLevel.YELLOW, parser.parse("🟡 небезпека 🔴")?.level)
     }
 
     @Test
@@ -106,18 +95,6 @@ class RuleBasedAlertParserTest {
     @Test
     fun `green keeps type when option disabled`() {
         val p = RuleBasedAlertParser(ParserRules(clearTypeOnGreen = false))
-        assertEquals(ParsedAlert(AlertLevel.GREEN, "Дронова"), p.parse("🟢 All clear — drone"))
-    }
-}
-
-class ChatFilterTest {
-    @Test
-    fun matching() {
-        assertEquals(true, ChatFilter.matches("AirAlert", "AirAlert"))
-        assertEquals(true, ChatFilter.matches("airalert", "AirAlert (2)"))
-        assertEquals(true, ChatFilter.matches("Other, AirAlert", "AirAlert"))
-        assertEquals(false, ChatFilter.matches("AirAlert", "Mom"))
-        assertEquals(false, ChatFilter.matches("", "AirAlert"))
-        assertEquals(false, ChatFilter.matches(" , ", "AirAlert"))
+        assertEquals(ParsedAlert(AlertLevel.GREEN, "Дронова"), p.parse("Відбій дронової небезпеки"))
     }
 }

@@ -4,7 +4,6 @@ import com.vanago.alertdot.data.SettingsRepository
 import com.vanago.alertdot.domain.AlertEvent
 import com.vanago.alertdot.domain.AlertLevel
 import com.vanago.alertdot.domain.AlertSource
-import com.vanago.alertdot.domain.ChatFilter
 import com.vanago.alertdot.domain.IncomingMessage
 import com.vanago.alertdot.domain.RuleBasedAlertParser
 import kotlinx.coroutines.CoroutineScope
@@ -17,19 +16,19 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/** Debug info about the last notification seen from Telegram (shown on the Source screen). */
+/** Debug info about the last notification seen from Київ Цифровий (shown on the Source screen). */
 data class LastNotification(
     val message: IncomingMessage,
     val accepted: Boolean,
     val result: String,
 )
 
-/** Receives Telegram notification texts from [TelegramNotificationListener]. */
-class TelegramNotificationSource(
+/** Receives Київ Цифровий notification texts from [KyivDigitalNotificationListener]. */
+class NotificationAlertSource(
     private val settingsRepo: SettingsRepository,
     private val scope: CoroutineScope,
 ) : AlertSource {
-    override val id = "telegram"
+    override val id = "kyiv_digital"
 
     private val _events = MutableSharedFlow<AlertEvent>(extraBufferCapacity = 32)
     override val events: Flow<AlertEvent> = _events.asSharedFlow()
@@ -54,7 +53,7 @@ class TelegramNotificationSource(
                 try {
                     process(message)
                 } catch (e: Exception) {
-                    android.util.Log.e("TelegramSource", "Failed to process notification", e)
+                    android.util.Log.e("NotificationSource", "Failed to process notification", e)
                 }
             }
         }
@@ -71,11 +70,10 @@ class TelegramNotificationSource(
 
     private suspend fun process(message: IncomingMessage) {
         val settings = settingsRepo.current()
-        if (!ChatFilter.matches(settings.chatFilter, message.chatTitle)) {
-            _last.value = LastNotification(message, false, "Чат не відповідає фільтру")
-            return
-        }
-        val parsed = RuleBasedAlertParser(settings.parser).parse(message.text)
+        // Title and body are parsed as one line: "Відбій тривоги" in the title must not lose to the body.
+        val line = listOf(message.chatTitle, message.text).filter { it.isNotBlank() }
+            .joinToString(" — ").replace('\n', ' ')
+        val parsed = RuleBasedAlertParser(settings.parser).parse(line)
         if (parsed == null) {
             _last.value = LastNotification(message, true, "Рівень не розпізнано — ігнор")
             return

@@ -130,13 +130,7 @@ data class OverlaySettings(
 
 @Serializable
 data class AppSettings(
-    /** Comma-separated chat / bot names; a notification title must contain one of them. */
-    val chatFilter: String = "",
-    /** alerts.in.ua token for the manual "Оновити" check. Stored only on the device. */
-    val apiToken: String = "",
-    /** Exact `location_title` from the API, same as CITY in the bot's config.cfg. */
-    val apiCity: String = "м. Київ",
-    val parser: ParserRules = ParserRules(),
+    val parser: ParserRules = ParserRules(defaultsVersion = ParserRules.DEFAULTS_VERSION),
     val overlay: OverlaySettings = OverlaySettings(),
     val sound: SoundSettings = SoundSettings(),
     val showOverlay: Boolean = false,
